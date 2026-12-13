@@ -182,7 +182,14 @@ func front():
 	box(n,RUBBER,0,.258,-.042,2.39,.073,.1)
 	box(n,c,0,.879,.008,2.49,.574,.152)
 	box(n,BLACK,0,1.173,.006,2.51,.19,.146)
-	box(n,GLASS,0,1.935,.005,2.42,1.41,.03)
+	var glass=MeshInstance3D.new()
+	glass.mesh=BoxMesh.new()
+	glass.scale=Vector3(2.42,1.41,.03)
+	glass.position=Vector3(0,1.935,.005)
+	glass_shader.shader=preload("res://windshield.gdshader")
+	glass.material_override=glass_shader
+	glass.cast_shadow=0
+	n.add_child(glass)
 	box(n,BLACK,0,2.737,.015,2.49,.313,.165)
 	box(n,paint,0,2.974,.025,2.46,.17,.142)
 	sign3(n,"27   НЕВСКИЙ ПР.",0,2.738,-.077,.206,"ffca50")
@@ -328,6 +335,7 @@ func cab():
 	box(p,GLASS,0,1.65,1.975,1.21,2.24,.037)
 	box(p,GOLD,.781,1.492,1.944,.228,.347,.204)
 	box(p,BLACK,.781,1.492,2.057,.196,.24,.032)
+var glass_shader=ShaderMaterial.new()
 var mirrors=[]
 func mirror(s):
 	var vp=SubViewport.new()
@@ -339,7 +347,7 @@ func mirror(s):
 	vp.add_child(eye)
 	eye.fov=65
 	eye.far=115
-	eye.cull_mask=1
+	eye.cull_mask=5
 	var panel=MeshInstance3D.new()
 	var quad=QuadMesh.new()
 	quad.size=Vector2(.225,.449)
@@ -372,7 +380,7 @@ func console():
 		disc(p,STEEL,x,-.059,.124,.069,.032,2)
 		disc(p,RUBBER,x,-.059,.146,.058,.019,2)
 		box(p,WHITE,x,-.046,.162,.005,.018,.006)
-		sign3(p,["R","N","D"][k],x,.051,.131,.036,"fffbd6",0)
+		sign3(p,["R","•","D"][k],x,.051,.131,.036,"fffbd6",0)
 	box(nose,"35404a",.794,1.176,.224,.836,.086,.37)
 	for j in 16:box(nose,BLACK,.55+j*.028,1.222,.276,.014,.006,.087)
 	for j in 5:

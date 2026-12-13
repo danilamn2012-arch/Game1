@@ -39,7 +39,7 @@ var route_arrow=0.
 var roll=0.
 var tilt=0.
 var camera_names=["Сзади","Кабина","Обзор","Салон","Мотор"]
-const KEYS={KEY_C:"cam",KEY_B:"bus",KEY_H:"hood",KEY_SPACE:"park",KEY_O:"all",KEY_1:"1",KEY_2:"2",KEY_3:"3",KEY_4:"4",KEY_I:"engine",KEY_R:"gear",KEY_Z:"left",KEY_X:"right",KEY_L:"lights",KEY_V:"wipe",KEY_T:"reset",KEY_F1:"help",KEY_ENTER:"start",KEY_ESCAPE:"back",KEY_M:"mobile",KEY_Q:"hazard"}
+const KEYS={KEY_Y:"time",KEY_P:"weather",KEY_C:"cam",KEY_B:"bus",KEY_H:"hood",KEY_SPACE:"park",KEY_O:"all",KEY_1:"1",KEY_2:"2",KEY_3:"3",KEY_4:"4",KEY_I:"engine",KEY_R:"gear",KEY_Z:"left",KEY_X:"right",KEY_L:"lights",KEY_V:"wipe",KEY_T:"reset",KEY_F1:"help",KEY_ENTER:"start",KEY_ESCAPE:"back",KEY_M:"mobile",KEY_Q:"hazard"}
 
 func _ready():
 	city()
@@ -59,7 +59,9 @@ func select(id):
 	for d in doors:
 		opened.append(false)
 		amounts.append(0.)
-	body.position=Vector3(54.9,0,49)
+	body.rotation.y=heading(tangent(67))
+	body.position=ground(lane(67,1.9))
+	finished=false
 	steering=0.
 	speed=0.
 	joint=0.
@@ -96,6 +98,12 @@ func note(s):
 	timer=2.2
 
 func action(a):
+	if a=="time":
+		climate.hour()
+		return
+	if a=="weather":
+		climate.change()
+		return
 	if a=="help" or (help and a=="back"):
 		help=!help
 		held.clear()
@@ -122,7 +130,7 @@ func action(a):
 		"mobile":mobile=!mobile
 		"cam":change_camera(view+1)
 		"engine":engine=!engine
-		"gear":drive={1:0,0:-1,-1:1}[drive]
+		"gear":drive=-drive
 		"park":
 			park=!park
 			audio.hiss()
@@ -179,7 +187,7 @@ func _input(e):
 			if drag==idx:drag=-2
 	if e is InputEventMouseMotion or e is InputEventScreenDrag:
 		if drag==(e.index if e is InputEventScreenDrag else -1):
-			orbit-=e.relative.x*.006
+			orbit+=e.relative.x*.006*(1 if depot or view==1 else -1)
 			pitch=clamp(pitch+e.relative.y*.004,-.55 if view in [1,3] and not depot else -.05,1.23)
 
 func key(k):return Input.is_physical_key_pressed(k)
@@ -198,7 +206,7 @@ func step(dt,gas,brake,steer):
 	var limit=.743/(1.+.014*v*v)
 	steering=move_toward(steering,limit*steer,dt*(.63 if steer else .39+v*.046))
 	var hold=locked() or park or not engine
-	pedal=move_toward(pedal,gas if not hold and drive!=0 and brake==0 else 0.,dt*2.35)
+	pedal=move_toward(pedal,gas if not hold and brake==0 else 0.,dt*2.35)
 	pressure=move_toward(pressure,1. if hold else brake,dt*(3.25 if brake or hold else 2.45))
 	var ratios=[0.,268.,175.,121.,87.,67.,54.]
 	shift=max(0.,shift-dt)
@@ -210,16 +218,16 @@ func step(dt,gas,brake,steer):
 			gear-=1
 			shift=.32
 	if drive!=1:gear=1
-	var target=max(624.+pedal*515,v*ratios[gear]) if drive else 637.+gas*1400
+	var target=max(624.+pedal*515,v*ratios[gear])
 	rpm=move_toward(rpm,clamp(target,620.,2290.) if engine else 0.,dt*2060)
 	var mass=[12600.,9380.,18900.][model]
 	var power=[207000.,139000.,236000.][model]
 	var accel=min(1.75,power*.81/(mass*max(v,1.)))*pedal
 	if shift>0:accel*=.24
-	if drive!=0 and not hold:accel+=max(0.,.48-v*.32)
+	if not hold:accel+=max(0.,.48-v*.32)
 	else:accel=0.
 	var old=speed
-	speed=move_toward(speed+drive*dt*accel,0.,dt*(pressure*5.45+.096+v*v*3.65/mass+(.18 if pedal<.05 and v>2 and drive else 0.)))
+	speed=move_toward(speed+drive*dt*accel,0.,dt*(pressure*5.45+.096+v*v*3.65/mass+(.18 if pedal<.05 and v>2 else 0.)))
 	speed=clamp(speed,-5.,23.6)
 	var yaw=speed*tan(steering)/base
 	var pos=body.position
@@ -246,8 +254,8 @@ func step(dt,gas,brake,steer):
 func outside(p,l):
 	for z in [0.,l*.5,l]:
 		for x in [-1.25,1.25]:
-			var q=p.to_global(Vector3(x,0,z)).abs()
-			if q.x>61 or q.z>111 or (q.x<40 and q.z<90):return true
+			var q=p.to_global(Vector3(x,0,z))
+			if not asphalt(Vector2(q.x,q.z)):return true
 	return false
 
 func bend():
@@ -287,32 +295,34 @@ func animate(dt,yaw):
 	for w in blade:w.rotation.z=.69*(1.-cos(wipe_phase))
 
 func transmission():
-	return ["N","D"+str(gear),"R"][drive]
+	return "D"+str(gear) if drive==1 else "R"
 
 func route(dt):
-	var pos=nose.global_position
-	var dv=stops[next]-Vector2(pos.x,pos.z)
+	if finished:return
+	var pos=Vector2(nose.global_position.x,nose.global_position.z)
+	var dv=stops[next]-pos
+	var s=route_line.get_closest_offset(pos)
+	var aim=stops[next]
 	distance=dv.length()
-	route_arrow=atan2(dv.x,-dv.y)+body.rotation.y
-	
-	# Lead the driver around the block before pointing to the next platform.
-	if served>0:
-		var corner=[Vector2(54,104),Vector2(54,-104),Vector2(-54,-104),Vector2(-54,104)][next]
-		var leg=(stops[next]-corner).normalized()
-		var corner_delta=corner-Vector2(pos.x,pos.z)
-		if abs(corner_delta.cross(leg))>16.:
-			route_arrow=atan2(corner_delta.x,-corner_delta.y)+body.rotation.y
-			distance=corner_delta.length()+corner.distance_to(stops[next])
-	if abs(dv.rotated(next*PI/2).x)<4.4 and abs(dv.rotated(next*PI/2).y)<9 and abs(speed)<.04:
+	if miles[next]>s+45:
+		aim=route_line.sample_baked(s+42.)
+		distance=miles[next]-s
+	route_arrow=atan2(aim.x-pos.x,pos.y-aim.y)+body.rotation.y
+	var v=tangent(miles[next])
+	if abs(dv.cross(v))<3.65 and abs(dv.dot(v))<10 and abs(speed)<.04:
 		if amounts.max()>.9:
 			dwell+=dt
 			if dwell>=2.5:
 				served+=1
-				dwell=0
-				next=(next+1)%4
-				note("Круг завершён!" if next==0 else "Посадка завершена")
-		else:dwell=0
-	else:dwell=0
+				dwell=0.
+				if next==stops.size()-1:
+					finished=true
+					note("Маршрут завершён!")
+				else:
+					next+=1
+					note("Посадка завершена")
+		else:dwell=0.
+	else:dwell=0.
 
 func camera():
 	for m in mirrors:
@@ -321,7 +331,7 @@ func camera():
 		if active:
 			m[1].position=nose.to_global(Vector3(m[2]*1.58,2.1,-.15))
 			m[1].look_at(nose.to_global(Vector3(m[2]*2.33,.79,6.)),Vector3.UP)
-	cam.cull_mask=3 if view==1 else 1
+	cam.cull_mask=7 if view==1 else 5
 	var center=Vector3(0,1.5,length_m*.34)
 	var local
 	var target
@@ -355,8 +365,11 @@ func camera():
 
 func _process(dt):
 	timer-=dt
-	audio.update_sound(rpm,pedal,speed,engine and not depot and not help,not depot and (key(KEY_F) or down("horn")),dt)
 	camera()
+	if not help:climate.update(dt)
+	glass_shader.set_shader_parameter("sweep",blade[0].rotation.z)
+	glass_shader.set_shader_parameter("water",climate.drops)
+	audio.update_sound(rpm,pedal,speed,engine and not depot and not help,not depot and (key(KEY_F) or down("horn")),dt)
 	hud.queue_redraw()
 
 func shots():
@@ -366,25 +379,57 @@ func shots():
 			if i==3:
 				depot=false
 				select(0)
-			mobile=i>5
-			change_camera([1,0,4,2,3][i-3])
+			mobile=i==6
+			if i>=4:
+				var station_m=[3400,2850,1720,3810][i-4]
+				body.position=ground(lane(station_m,2))
+				body.rotation.y=heading(tangent(station_m))
+				next=[7,6,4,8][i-4]
+				served=next
+				climate.clock=[790,1350,930,1150][i-4]
+				climate.kind=2 if i in [5,6] else 0
+				climate.wet=1. if i in [5,6] else 0.
+				climate.cloud=climate.wet
+				climate.drops=climate.wet
+				climate.light()
+				lamps.show()
+			change_camera([1,0,0,2,1][i-3])
 			if i==6:
 				hatch=false
 				engine=true
 				hood.rotation.x=0.
 				action("all")
 				animate(1.3,0.)
-			if i==5:
-				hatch=true
-				engine=false
-				hood.rotation.x=-1.85
+			if i==7:
+				opened.fill(false)
+				animate(1.3,0.)
 		camera()
 		for j in 3: await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("user://p%d.png"%i)
 	get_tree().quit()
 
 func tests():
+	var mouse=InputEventMouseMotion.new()
+	mouse.relative=Vector2(60,0)
+	drag=-1
+	var before=orbit
+	_input(mouse)
+	assert(orbit>before)
 	depot=false
+	change_camera(1)
+	_input(mouse)
+	assert(orbit>0)
+	drag=-2
+	action("gear")
+	assert(drive==-1 and transmission()=="R")
+	action("gear")
+	assert(drive==1 and transmission()=="D1")
+	climate.hour()
+	assert(climate.stamp()=="14:00")
+	climate.change()
+	climate.change()
+	assert(climate.kind==2)
+	climate.change()
 	set_physics_process(false)
 	var dt=1./60
 	for id in 3:
@@ -411,13 +456,12 @@ func tests():
 		for j in 130:step(dt,0.,1.,0)
 		action("engine")
 		action("gear")
-		action("gear")
-		for j in 165:step(dt,1.,0.,1)
-		assert(speed<0 and body.rotation.y<0)
+		for j in 112:step(dt,1.,0.,1)
+		assert(speed<0 and body.rotation.y<heading(tangent(67)))
 		if model==2:assert(abs(joint)>.05)
 		select(id)
-		for i in 4:
-			body.rotation.y=i*PI/2
+		for i in stops.size():
+			body.rotation.y=heading(tangent(miles[i]))
 			body.position=Vector3(stops[i].x,0,stops[i].y)+body.basis.z*axle
 			action("1")
 			for j in 250:step(dt,0.,0.,0)

@@ -61,7 +61,13 @@ func _draw():
 	else:
 		driving()
 
+func sky_buttons(x,y):
+	btn("time",x,y,93,46,g.climate.stamp(),false,18,PANEL)
+	btn("weather",x+99,y,134,46,g.climate.TYPES[g.climate.kind],false,17,PANEL)
+
 func depot():
+	sky_buttons(w-339,33)
+	txt(32,h-11,"© OpenStreetMap contributors  ·  ODbL  ·  openstreetmap.org/copyright",13,LIGHT)
 	rect(28,24,363,84,PANEL,20)
 	bus_icon(42,38)
 	txt(114,61,"Невский маршрут",25,LIGHT,0,true)
@@ -81,11 +87,12 @@ func depot():
 	btn("start",x+810,y+19,226,80,"На линию   →",true,23)
 
 func driving():
+	sky_buttons(w-352,87)
 	var mob=g.mobile
 	rect(20,18,354,84,PANEL,16)
 	rect(32,31,64,58,AMBER,12)
 	txt(32,70,"27",30,INK,64,true)
-	txt(110,52,g.NAMES[g.next],20,LIGHT,0,true)
+	txt(110,52,"Рейс завершён" if g.finished else g.NAMES[g.next],17,LIGHT,0,true)
 	txt(110,81,"%d м    •    Остановок  %d"%[g.distance,g.served],16,AQUA)
 	var point=Vector2(345,60)
 	var dir=Vector2.UP.rotated(g.route_arrow)
@@ -95,7 +102,7 @@ func driving():
 	btn("help",w-69,18,51,58,"?",false,21,PANEL)
 	if mob:
 		for i in 5:
-			btn(["engine","lights","wipe","hood","reset"][i],w-116,90+58*i,98,51,["Мотор","Свет","Щётки","Капот","Сброс"][i],[g.engine,g.lamps.visible,g.wipe,g.hatch,false][i],16,PANEL)
+			btn(["engine","lights","wipe","hood","reset"][i],w-116,146+58*i,98,51,["Мотор","Свет","Щётки","Капот","Сброс"][i],[g.engine,g.lamps.visible,g.wipe,g.hatch,false][i],16,PANEL)
 		for i in 4:
 			btn(["left","hazard","right","horn"][i],20,122+60*i,76,53,["←","△","→","Гудок"][i],[g.turn==-1,g.turn==2,g.turn==1,false][i],19,PANEL)
 		btn("west",20,h-164,119,134,"←",false,43,PANEL)
@@ -123,7 +130,7 @@ func driving():
 		btn(str(i+1),x+403+i*65,y+12,58,64,str(i+1),g.opened[i],20)
 	if not mob:
 		rect(w-497,y,477,88,PANEL)
-		txt(w-479,y+34,"W A S D   Ход     C   Вид     R   D / N / R     O   Двери",17,LIGHT)
+		txt(w-479,y+34,"W A S D   Ход     C   Вид     R   D / R     O   Двери",17,LIGHT)
 		txt(w-479,y+65,"Пробел   Ручник      H   Капот      F1   Управление",17,MUTED)
 	var msg=""
 	var col=AMBER
@@ -134,9 +141,9 @@ func driving():
 		msg="Посадка   %d %%"%int(g.dwell*40)
 		col=AQUA
 	elif g.locked():msg="Закройте моторный люк" if abs(g.hood.rotation.x)>.01 else "Закройте двери"
+	elif g.finished:msg="Рейс завершён  •  Вернитесь в парк"
 	elif g.park:msg="Стояночный тормоз  •  Пробел" if not mob else "Отпустите ручник"
 	elif g.distance<9 and abs(g.speed)<.04:msg="Откройте двери для посадки"
-	elif g.drive==0:msg="Нейтраль  •  нажмите N" if mob else "Нейтраль  •  R"
 	elif g.turn:msg={1:"Поворот направо",-1:"Поворот налево",2:"Аварийная сигнализация"}[g.turn]
 	if msg:
 		rect(w/2-205,23,410,52,PANEL)
@@ -149,12 +156,12 @@ func guide():
 	rect(x,y,950,606,PANEL,24)
 	txt(x+37,y+61,"Управление",31,AQUA,0,true)
 	btn("help",x+755,y+21,165,57,"Продолжить",true)
-	var items=[["W / S","Газ / тормоз"],["A / D","Поворот руля"],["Пробел","Ручной тормоз"],["R","Передача D → N → R"],["I","Пуск / остановка"],["C","Сменить камеру"],["Мышь","Вращение / зум"],["F","Клаксон"],["O / 1–4","Все двери / по одной"],["H","Моторный люк"],["Z / X / Q","Поворотники / аварийка"],["L / V","Свет / дворники"],["B","Вернуться в парк"],["T","Сброс маршрута"],["M","Сенсорные кнопки"],["F1","Справка и пауза"]]
+	var items=[["W / S","Газ / тормоз"],["A / D","Поворот руля"],["Пробел","Ручной тормоз"],["R","Передача D ↔ R"],["I","Пуск / остановка"],["C","Сменить камеру"],["Мышь","Вращение / зум"],["F","Клаксон"],["O / 1–4","Все двери / по одной"],["H","Моторный люк"],["Z / X / Q","Поворотники / аварийка"],["L / V","Свет / дворники"],["B","Вернуться в парк"],["T","Сброс маршрута"],["M","Сенсорные кнопки"],["F1","Справка и пауза"]]
 	for i in 16:
 		var u=x+39+448*(i/8)
 		var v=y+122+i%8*44
 		txt(u,v,items[i][0],18,AMBER,0,true)
 		txt(u+123,v,items[i][1],18)
-	txt(x+39,y+491,"Снимите автобус с ручника. Двигайтесь по кольцу с левыми поворотами.",19,AQUA)
+	txt(x+39,y+491,"По Невскому от площади Александра Невского до Адмиралтейской.",19,AQUA)
 	txt(x+39,y+528,"У павильона остановитесь у жёлтой разметки и откройте двери на 3 секунды.",18)
-	txt(x+39,y+565,"На телефоне нажимайте кнопки на экране. Для обзора проведите пальцем.",18)
+	txt(x+39,y+565,"Y или часы — сдвиг на 4 ч. P или погода — смена погоды. Для обзора тяните экран.",18)

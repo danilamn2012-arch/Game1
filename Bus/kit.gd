@@ -4,7 +4,7 @@ const RUBBER="20242c"
 const STEEL="aebcc7"
 const WHITE="f1f5ef"
 const GOLD="ffb825"
-const GLASS="16334758"
+const GLASS="32566d45"
 var batches={}
 var meshes={}
 var mats={}
@@ -20,6 +20,10 @@ func mat(c):
 		var m=StandardMaterial3D.new()
 		m.albedo_color=Color(c)
 		m.roughness=0.52 if c in [STEEL,GLASS,paint] else 0.76
+		if c in ["14b0c1","1bb1c4","50b4c3",STEEL,GLASS]:
+			m.roughness=.18 if c==GLASS else .29
+			m.metallic=.61 if c==STEEL else .19
+			m.metallic_specular=.68
 		if m.albedo_color.a<1:
 			m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 		if c in ["ff4813","fffbd6","ffca50","39ffcd"]:
@@ -62,6 +66,7 @@ func bake():
 			var n=MultiMeshInstance3D.new()
 			n.multimesh=mm
 			p.add_child(n)
+			if key=="b3ada5b":n.layers=4
 			if meshes[key].material.albedo_color.a<1: n.cast_shadow=0
 	batches.clear()
 
