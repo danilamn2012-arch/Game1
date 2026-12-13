@@ -6,10 +6,10 @@
 
 | Платформа | Файл | Как запустить |
 | --- | --- | --- |
-| Windows x64 | [Windows.zip](https://github.com/danilamn2012-arch/Game1/releases/download/v0.1/Windows.zip) | Распакуйте и откройте Nevsky.exe |
-| Android ARM64 | [Nevsky-Android.apk](https://github.com/danilamn2012-arch/Game1/releases/download/v0.1/Nevsky-Android.apk) | Установите тестовый APK. Игра работает в горизонтальной ориентации |
-| Linux x64 | [Linux.zip](https://github.com/danilamn2012-arch/Game1/releases/download/v0.1/Linux.zip) | Распакуйте и запустите ./Nevsky.x86_64 |
-| Проект Godot | [Godot.zip](https://github.com/danilamn2012-arch/Game1/releases/download/v0.1/Godot.zip) | Импортируйте Bus/project.godot и нажмите F5 |
+| Windows x64 | [Windows.zip](https://github.com/danilamn2012-arch/Game1/raw/refs/heads/main/downloads/Windows.zip) | Распакуйте и откройте Nevsky.exe |
+| Android ARM64 | [Nevsky-Android.apk](https://github.com/danilamn2012-arch/Game1/raw/refs/heads/main/downloads/Nevsky-Android.apk) | Установите тестовый APK. Игра работает в горизонтальной ориентации |
+| Linux x64 | [Linux.zip](https://github.com/danilamn2012-arch/Game1/raw/refs/heads/main/downloads/Linux.zip) | Распакуйте и запустите ./Nevsky.x86_64 |
+| Проект Godot | [Godot.zip](https://github.com/danilamn2012-arch/Game1/raw/refs/heads/main/downloads/Godot.zip) | Импортируйте Bus/project.godot и нажмите F5 |
 
 ![Выбор автобуса, кабина и сенсорное управление](Nevsky.jpg)
 
